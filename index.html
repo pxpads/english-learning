@@ -1,0 +1,1411 @@
+import { useState, useEffect, useReducer, useCallback } from "react";
+
+// ─── DATA ────────────────────────────────────────────────────────────────────
+
+const CURRICULUM = {
+  beginner: {
+    label: "Beginner",
+    color: "#4ade80",
+    icon: "🌱",
+    xpMultiplier: 1,
+    modules: [
+      {
+        id: "b1", title: "Alphabet & Pronunciation", icon: "🔤",
+        description: "Master English sounds and letter combinations",
+        lessons: ["Vowels & Consonants", "Silent Letters", "Common Sounds", "Word Stress"],
+        xp: 100
+      },
+      {
+        id: "b2", title: "Basic Vocabulary", icon: "📖",
+        description: "500 most common English words",
+        lessons: ["Numbers & Colors", "Family & People", "Food & Drinks", "Daily Objects"],
+        xp: 150
+      },
+      {
+        id: "b3", title: "Simple Grammar", icon: "✏️",
+        description: "Subject, verb, object — building blocks of sentences",
+        lessons: ["Articles (a, an, the)", "Present Simple", "Plural Nouns", "Basic Adjectives"],
+        xp: 150
+      },
+      {
+        id: "b4", title: "Greetings & Introductions", icon: "👋",
+        description: "First conversations you'll ever need",
+        lessons: ["Hello & Goodbye", "Introducing Yourself", "Asking Names & Origins", "Polite Phrases"],
+        xp: 100
+      },
+    ]
+  },
+  intermediate: {
+    label: "Intermediate",
+    color: "#60a5fa",
+    icon: "🚀",
+    xpMultiplier: 1.5,
+    modules: [
+      {
+        id: "i1", title: "Tenses Mastery", icon: "⏱️",
+        description: "Past, present, future — speaking across time",
+        lessons: ["Past Simple vs Continuous", "Present Perfect", "Future Forms", "Used To / Would"],
+        xp: 200
+      },
+      {
+        id: "i2", title: "Everyday Conversations", icon: "💬",
+        description: "Sound natural in real situations",
+        lessons: ["At the Restaurant", "Shopping & Bargaining", "Asking Directions", "Making Plans"],
+        xp: 200
+      },
+      {
+        id: "i3", title: "Reading Comprehension", icon: "📰",
+        description: "Understand articles, stories, and news",
+        lessons: ["Skimming & Scanning", "Inference Skills", "Vocabulary in Context", "Short Stories"],
+        xp: 250
+      },
+      {
+        id: "i4", title: "Phrasal Verbs", icon: "🔗",
+        description: "Unlock the most confusing part of English",
+        lessons: ["Give up / Give in / Give back", "Look up / Look out / Look into", "Take off / Take over", "Put up with / Put off"],
+        xp: 200
+      },
+    ]
+  },
+  advanced: {
+    label: "Advanced",
+    color: "#f472b6",
+    icon: "⚡",
+    xpMultiplier: 2,
+    modules: [
+      {
+        id: "a1", title: "Business English", icon: "💼",
+        description: "Emails, meetings, presentations — professional fluency",
+        lessons: ["Writing Formal Emails", "Meeting Vocabulary", "Presentations & Pitches", "Negotiation Language"],
+        xp: 300
+      },
+      {
+        id: "a2", title: "Idiomatic Expressions", icon: "🎭",
+        description: "Speak like a native with colourful language",
+        lessons: ["Body Idioms", "Animal Idioms", "Weather Expressions", "Money Phrases"],
+        xp: 300
+      },
+      {
+        id: "a3", title: "Advanced Grammar", icon: "🧠",
+        description: "Subjunctive, conditionals, passive voice mastery",
+        lessons: ["Mixed Conditionals", "Passive & Causative", "Reported Speech", "Inversion for Emphasis"],
+        xp: 350
+      },
+      {
+        id: "a4", title: "Academic Writing", icon: "🎓",
+        description: "Essays, reports, and research language",
+        lessons: ["Essay Structure", "Argumentative Language", "Hedging & Boosting", "Citations & References"],
+        xp: 350
+      },
+    ]
+  }
+};
+
+const QUIZ_BANK = [
+  // Multiple Choice
+  { id: 1, type: "mc", level: "beginner", topic: "grammar",
+    question: "Which sentence is correct?",
+    options: ["She don't like coffee.", "She doesn't like coffee.", "She not like coffee.", "She didn't likes coffee."],
+    answer: 1, explanation: "'Doesn't' is the correct third-person singular negative in Present Simple." },
+  { id: 2, type: "mc", level: "beginner", topic: "vocabulary",
+    question: "What does 'curious' mean?",
+    options: ["Bored", "Angry", "Eager to know", "Tired"],
+    answer: 2, explanation: "'Curious' means having a strong desire to know or learn something." },
+  { id: 3, type: "mc", level: "intermediate", topic: "grammar",
+    question: "Choose the correct sentence:",
+    options: ["I have seen him yesterday.", "I saw him yesterday.", "I have saw him yesterday.", "I did see him yesterday."],
+    answer: 1, explanation: "Use Past Simple (saw) with specific past time markers like 'yesterday'." },
+  { id: 4, type: "mc", level: "intermediate", topic: "vocabulary",
+    question: "What is a synonym for 'eloquent'?",
+    options: ["Clumsy", "Articulate", "Confused", "Silent"],
+    answer: 1, explanation: "'Eloquent' and 'articulate' both mean expressing ideas clearly and effectively." },
+  { id: 5, type: "mc", level: "advanced", topic: "grammar",
+    question: "Which conditional is this? 'Had I known, I would have called.'",
+    options: ["First conditional", "Second conditional", "Third conditional", "Zero conditional"],
+    answer: 2, explanation: "This is a Third Conditional (inverted), used for hypothetical past situations." },
+  // Fill in the blank
+  { id: 6, type: "fill", level: "beginner", topic: "grammar",
+    question: "Complete: 'There ___ a lot of people at the party.'",
+    answer: "were", hint: "Past tense of 'to be', plural",
+    explanation: "'Were' is used with plural subjects (people) in the past." },
+  { id: 7, type: "fill", level: "intermediate", topic: "vocabulary",
+    question: "Complete: 'She gave a ___ speech that moved everyone to tears.' (touching/inspiring)",
+    answer: "touching", hint: "Another word for emotionally moving",
+    explanation: "'Touching' means evoking strong emotions, especially tenderness." },
+  { id: 8, type: "fill", level: "advanced", topic: "grammar",
+    question: "Complete: 'Not only ___ he arrive late, but he also forgot the documents.'",
+    answer: "did", hint: "Inversion after 'Not only'",
+    explanation: "After 'Not only' at the start of a sentence, invert subject and auxiliary." },
+  // Matching
+  { id: 9, type: "match", level: "beginner", topic: "vocabulary",
+    question: "Match the words with their meanings:",
+    pairs: [
+      { word: "Happy", meaning: "Feeling joy" },
+      { word: "Tired", meaning: "Needing rest" },
+      { word: "Hungry", meaning: "Wanting food" },
+      { word: "Angry", meaning: "Feeling mad" },
+    ]
+  },
+  { id: 10, type: "match", level: "intermediate", topic: "phrasal verbs",
+    question: "Match phrasal verbs with their meanings:",
+    pairs: [
+      { word: "Give up", meaning: "Stop trying" },
+      { word: "Put off", meaning: "Postpone" },
+      { word: "Look into", meaning: "Investigate" },
+      { word: "Take off", meaning: "Remove / Depart" },
+    ]
+  },
+];
+
+const PHRASEBOOK = {
+  formal: [
+    { phrase: "I would like to inquire about…", use: "Starting a formal question", context: "Email / Letter" },
+    { phrase: "Please find attached the requested documents.", use: "Sending files formally", context: "Business Email" },
+    { phrase: "I am writing with regard to…", use: "Opening a formal email", context: "Professional" },
+    { phrase: "Could you please elaborate on that point?", use: "Asking for more detail politely", context: "Meeting" },
+    { phrase: "I look forward to hearing from you.", use: "Closing an email", context: "Email" },
+    { phrase: "With all due respect, I must disagree.", use: "Polite disagreement", context: "Meeting / Debate" },
+  ],
+  casual: [
+    { phrase: "What's up? / How's it going?", use: "Informal greeting", context: "Friends" },
+    { phrase: "No worries, it's all good!", use: "Reassuring someone", context: "Casual" },
+    { phrase: "That's totally out of the question.", use: "Firm refusal", context: "Casual" },
+    { phrase: "I'm down for that!", use: "Agreement / Enthusiasm", context: "Friends" },
+    { phrase: "Hang on a sec.", use: "Asking for a brief wait", context: "Casual" },
+    { phrase: "Long time no see!", use: "Meeting someone after a while", context: "Friends" },
+  ],
+  business: [
+    { phrase: "Let's circle back on this.", use: "Revisiting a topic later", context: "Meeting" },
+    { phrase: "We need to move the needle on this.", use: "Making progress", context: "Corporate" },
+    { phrase: "Can we get everyone aligned?", use: "Ensuring agreement", context: "Team" },
+    { phrase: "Let's take this offline.", use: "Discuss privately later", context: "Meeting" },
+    { phrase: "We're on the same page.", use: "Confirming mutual understanding", context: "Business" },
+    { phrase: "I'll loop you in on the update.", use: "Keeping someone informed", context: "Work" },
+  ],
+  travel: [
+    { phrase: "Could you recommend a good local restaurant?", use: "Asking for food suggestions", context: "Travel" },
+    { phrase: "How far is it from here?", use: "Asking about distance", context: "Navigation" },
+    { phrase: "I'd like to check in, please.", use: "Arriving at hotel", context: "Hotel" },
+    { phrase: "Is this seat taken?", use: "Asking about available seat", context: "Transport" },
+    { phrase: "Do you accept credit cards?", use: "Asking about payment", context: "Shopping" },
+    { phrase: "Could you speak more slowly, please?", use: "Asking someone to slow down", context: "General" },
+  ]
+};
+
+const RESOURCES = [
+  { id: 1, level: "beginner", topic: "Pronunciation", title: "Rachel's English — Pronunciation Playlist", channel: "Rachel's English", desc: "Master American English sounds, mouth positions, and rhythm from one of YouTube's best pronunciation teachers.", url: "https://www.youtube.com/@RachelsEnglish/playlists", thumbnail: "🎤", subs: "4.7M subscribers", color: "#f472b6" },
+  { id: 2, level: "beginner", topic: "Vocabulary", title: "EnglishClass101 — Beginner Lessons", channel: "EnglishClass101", desc: "Structured beginner lessons covering vocabulary, phrases, and everyday conversations with clear explanations.", url: "https://www.youtube.com/@EnglishClass101/playlists", thumbnail: "📝", subs: "8.6M subscribers", color: "#4ade80" },
+  { id: 3, level: "beginner", topic: "Daily Expressions", title: "mmmEnglish — Everyday Phrases", channel: "mmmEnglish", desc: "Natural, conversational English for everyday life. Emma's lessons are clear, warm, and practical.", url: "https://www.youtube.com/@mmmEnglish_Emma/playlists", thumbnail: "☀️", subs: "5.1M subscribers", color: "#fbbf24" },
+  { id: 4, level: "intermediate", topic: "Grammar", title: "BBC Learning English — Grammar & Vocabulary", channel: "BBC Learning English", desc: "The gold standard for English learners. Professional lessons on grammar, vocabulary, and real-world usage.", url: "https://www.youtube.com/@BBCLearningEnglish/playlists", thumbnail: "🇬🇧", subs: "9.5M subscribers", color: "#60a5fa" },
+  { id: 5, level: "intermediate", topic: "Speaking", title: "Speak English With Vanessa — Fluency Tips", channel: "Vanessa's English", desc: "Practical speaking lessons to sound natural and confident. Great for building real conversational fluency.", url: "https://www.youtube.com/@SpeakEnglishWithVanessa/playlists", thumbnail: "🗣️", subs: "3.2M subscribers", color: "#a78bfa" },
+  { id: 6, level: "intermediate", topic: "Listening", title: "6 Minute English — BBC Podcast Playlist", channel: "BBC Learning English", desc: "Short, topic-based listening practice with native speakers. Perfect for improving comprehension and vocabulary together.", url: "https://www.youtube.com/playlist?list=PLcetZ6gSk96-FECmH9l7Vlx5VDigvgZpt", thumbnail: "👂", subs: "9.5M subscribers", color: "#34d399" },
+  { id: 7, level: "advanced", topic: "Business English", title: "English with Lucy — Business & Formal English", channel: "English with Lucy", desc: "Advanced lessons on professional vocabulary, formal writing, British English, and IELTS preparation.", url: "https://www.youtube.com/@EnglishwithLucy/playlists", thumbnail: "💼", subs: "10.8M subscribers", color: "#fb923c" },
+  { id: 8, level: "advanced", topic: "Idioms & Expressions", title: "EngVid — Advanced Grammar & Idioms", channel: "EngVid", desc: "Multiple teachers covering advanced grammar, idioms, and IELTS/TOEFL prep. Great variety of styles.", url: "https://www.youtube.com/@engvidEnglish/playlists", thumbnail: "🎭", subs: "6.1M subscribers", color: "#f87171" },
+];
+
+const LESSON_CONTENT = {
+  // BEGINNER
+  "Vowels & Consonants": {
+    icon: "🔤", duration: "5 min",
+    intro: "English has 26 letters — 5 vowels (A, E, I, O, U) and 21 consonants. Knowing how they sound is the foundation of pronunciation.",
+    sections: [
+      { title: "The 5 Vowels", body: "A, E, I, O, U can each have a short or long sound.\n• Short A: c**a**t, b**a**t\n• Long A: c**a**ke, l**a**ke\n• Short E: b**e**d, r**e**d\n• Long E: s**ee**, tr**ee**\n• Short I: s**i**t, b**i**t\n• Long I: k**i**te, b**i**ke\n• Short O: d**o**g, h**o**t\n• Long O: b**o**ne, ph**o**ne\n• Short U: c**u**p, b**u**s\n• Long U: c**u**te, fl**u**te" },
+      { title: "Consonant Tips", body: "Some consonants are tricky:\n• TH — two sounds: voiced (th**is**, th**at**) and unvoiced (th**ink**, th**ank**)\n• W vs V — 'wine' vs 'vine' — keep them distinct!\n• R — English R is softer than Spanish/Indonesian R" },
+      { title: "Practice Sentences", body: "Read these aloud:\n1. 'The big black bug bit a big black bear.'\n2. 'She sells sea shells by the sea shore.'\n3. 'How much wood would a woodchuck chuck?'" },
+    ],
+    tip: "Record yourself and compare with a native speaker on YouTube. Your ear will improve fast!",
+  },
+  "Silent Letters": {
+    icon: "🤫", duration: "4 min",
+    intro: "English has many letters that are written but not pronounced. These trip up even advanced learners!",
+    sections: [
+      { title: "Common Silent Letters", body: "• Silent K: **k**nee, **k**nife, **k**now, **k**night\n• Silent W: **w**rite, **w**rong, **w**rap, ans**w**er\n• Silent B: clim**b**, lam**b**, com**b**, dou**b**t\n• Silent GH: li**gh**t, ni**gh**t, ri**gh**t, dau**gh**ter\n• Silent H: **h**our, **h**onest, **h**eir, **h**onour\n• Silent L: ta**l**k, wa**l**k, ca**l**m, ha**l**f" },
+      { title: "Memory Trick", body: "For silent letters, just memorize the most common words in groups:\nCLIMB, LAMB, BOMB, DUMB, THUMB → silent B\nKNEE, KNIFE, KNOT, KNOW, KNOCK → silent K" },
+    ],
+    tip: "Don't try to memorize every rule. Just notice silent letters as you read and listen.",
+  },
+  "Common Sounds": {
+    icon: "🔊", duration: "6 min",
+    intro: "English has 44 sounds (phonemes) but only 26 letters. These sounds are key to being understood.",
+    sections: [
+      { title: "Sounds That Don't Exist in Indonesian", body: "• /θ/ as in 'think', 'three', 'tooth' — place tongue between teeth\n• /ð/ as in 'this', 'that', 'father'\n• /æ/ as in 'cat', 'hat', 'bad' — more open than /e/\n• /ʌ/ as in 'cup', 'but', 'love'" },
+      { title: "Confusing Sound Pairs", body: "• Ship / Sheep — /ɪ/ vs /iː/\n• Full / Fool — /ʊ/ vs /uː/\n• Bit / Beat — short vs long I\n• Cat / Cut — /æ/ vs /ʌ/" },
+    ],
+    tip: "Use Forvo.com — type any word to hear native speakers from different countries pronounce it.",
+  },
+  "Word Stress": {
+    icon: "💪", duration: "5 min",
+    intro: "English uses stress to give meaning. Stressing the WRONG syllable can make you hard to understand, even if the word is correct!",
+    sections: [
+      { title: "Rules of Thumb", body: "• 2-syllable nouns: stress the FIRST syllable → PREsent, REcord, OBject\n• 2-syllable verbs: stress the SECOND syllable → preSENT, reCORD, obJECT\n• Most 3-syllable words: stress the first → BEautiful, DIfficult, INteresting" },
+      { title: "Sentence Stress", body: "In sentences, content words (nouns, verbs, adjectives) are stressed; function words (a, the, is, was) are reduced.\n\n'I WANT to BUY a NEW CAR.' — stressed: want, buy, new, car\n'She WAS walking to the STORE.' — stressed: walking, store" },
+    ],
+    tip: "Clap your hands on stressed syllables when practicing — it builds physical memory.",
+  },
+  "Numbers & Colors": {
+    icon: "🎨", duration: "5 min",
+    intro: "Numbers and colors are some of the first vocabulary you need. Let's master them fast!",
+    sections: [
+      { title: "Numbers 1–20", body: "1–10: one, two, three, four, five, six, seven, eight, nine, ten\n11–20: eleven, twelve, thirteen, fourteen, fifteen, sixteen, seventeen, eighteen, nineteen, twenty\n\n⚠️ Tricky ones: 'twelve' (not 'twoth'), 'fifteen' (not 'fiveteen')" },
+      { title: "Colors", body: "Basic: red, orange, yellow, green, blue, purple, pink, brown, black, white, grey/gray\n\nShades: light blue, dark green, bright yellow, pale pink, deep red\n\nUsage: 'She wore a light blue dress.' / 'The sky turned dark grey.'" },
+    ],
+    tip: "Say the color and number of everyday objects around you — your phone, shirt, books.",
+  },
+  "Family & People": {
+    icon: "👨‍👩‍👧‍👦", duration: "4 min",
+    intro: "Talking about family is one of the most common conversation topics, especially when meeting people.",
+    sections: [
+      { title: "Core Family Words", body: "Parents: mother/mom, father/dad, parents\nSiblings: brother, sister\nExtended: grandfather/grandpa, grandmother/grandma, uncle, aunt, cousin, nephew, niece\nIn-laws: mother-in-law, father-in-law, brother-in-law, sister-in-law" },
+      { title: "Useful Sentences", body: "'I have two brothers and one sister.'\n'My parents live in Surabaya.'\n'I'm the youngest/oldest/middle child.'\n'My cousin and I are very close.'\n'I'm an only child.' (= no siblings)" },
+    ],
+    tip: "Try introducing your own family in English to a friend — use real names to make it personal.",
+  },
+  "Food & Drinks": {
+    icon: "🍽️", duration: "5 min",
+    intro: "Food vocabulary is essential — whether you're at a restaurant, traveling, or just chatting!",
+    sections: [
+      { title: "Common Food Words", body: "Meals: breakfast, lunch, dinner, snack, dessert\nCooking: boiled, fried, grilled, steamed, baked, raw\nTastes: sweet, sour, salty, spicy, bitter, bland, savory (= umami)" },
+      { title: "Ordering at a Restaurant", body: "'I'd like the grilled chicken, please.'\n'Can I have this without onions?'\n'What do you recommend?'\n'Could I see the menu, please?'\n'I'm vegetarian — what options do you have?'" },
+    ],
+    tip: "Next time you eat, try naming everything on the plate in English.",
+  },
+  "Daily Objects": {
+    icon: "🏠", duration: "4 min",
+    intro: "Knowing the names of everyday objects helps you describe your world and understand instructions.",
+    sections: [
+      { title: "Around the House", body: "Living room: sofa/couch, television/TV, remote control, carpet/rug, curtains, lamp, bookshelf\nKitchen: fridge/refrigerator, microwave, stove/cooker, sink, kettle, cutting board\nBedroom: bed, pillow, blanket, wardrobe/closet, alarm clock, drawer" },
+      { title: "On Your Person", body: "Clothing: shirt, trousers/pants, skirt, dress, jacket, shoes, socks, hat, belt\nAccessories: wallet, bag/purse, watch, glasses, earrings, necklace, ring" },
+    ],
+    tip: "Label 10 objects in your room with sticky notes in English — you'll memorize them in days!",
+  },
+  "Articles (a, an, the)": {
+    icon: "📌", duration: "6 min",
+    intro: "Articles are tiny but crucial. 'A dog' vs 'The dog' vs 'Dogs' — all mean different things!",
+    sections: [
+      { title: "A / An — Indefinite Article", body: "Use when something is mentioned for the FIRST time or is non-specific.\n• 'I saw **a** dog.' (any dog, first mention)\n• 'She is **an** engineer.' (job/role)\n• Use 'an' before vowel SOUNDS: an apple, an hour (h is silent!), an umbrella\n• Use 'a' before consonant sounds: a university (sounds like 'you')" },
+      { title: "The — Definite Article", body: "Use when both speaker and listener know WHICH one.\n• 'I saw a dog. **The** dog was barking.' (second mention)\n• '**The** sun rises in the east.' (only one sun)\n• '**The** president of Indonesia' (specific, unique)\n• 'Turn left at **the** traffic light.'" },
+      { title: "No Article (Zero Article)", body: "• Plural general statements: '**Dogs** are loyal.' / '**Books** are important.'\n• Meals: 'Let's have **breakfast**.'\n• Places used for their purpose: 'She's at **school**.' / 'He's in **hospital**.'" },
+    ],
+    tip: "When in doubt, say 'the' — it's more often right than wrong!",
+  },
+  "Present Simple": {
+    icon: "⏺️", duration: "7 min",
+    intro: "Present Simple is the most-used tense in English. It describes habits, facts, and routines.",
+    sections: [
+      { title: "Positive Form", body: "Subject + base verb (add -s/-es for he/she/it)\n• I/You/We/They: 'I **work** every day.'\n• He/She/It: 'She **works** at a hospital.'\n\n⚠️ Verb changes: go→goes, do→does, have→has, watch→watches" },
+      { title: "Negative Form", body: "Subject + do/does + not + base verb\n• 'I **don't** like coffee.'\n• 'She **doesn't** eat meat.'\n• 'They **don't** understand.'" },
+      { title: "Question Form", body: "Do/Does + subject + base verb?\n• '**Do** you speak English?'\n• '**Does** he live here?'\n• 'Where **do** they work?'" },
+      { title: "When to Use", body: "✅ Habits: 'I wake up at 7am.'\n✅ Facts: 'Water boils at 100°C.'\n✅ Schedules: 'The train leaves at 9pm.'\n✅ Feelings: 'I love this song.'" },
+    ],
+    tip: "Write 5 sentences about your daily routine using Present Simple.",
+  },
+  "Plural Nouns": {
+    icon: "➕", duration: "5 min",
+    intro: "Making nouns plural in English follows rules — but also has plenty of exceptions!",
+    sections: [
+      { title: "Regular Plurals", body: "• Add -s: cat→cats, book→books, car→cars\n• Add -es (after s,x,z,ch,sh): bus→buses, box→boxes, watch→watches\n• -y → -ies (consonant+y): city→cities, baby→babies\n• -f/-fe → -ves: leaf→leaves, knife→knives, wife→wives" },
+      { title: "Irregular Plurals", body: "These just need to be memorized:\n• man→men, woman→women, child→children\n• tooth→teeth, foot→feet, goose→geese\n• mouse→mice, ox→oxen\n• Unchanged: sheep, fish, deer, species, series" },
+    ],
+    tip: "Pay attention to irregular plurals when reading — you'll start to recognize patterns.",
+  },
+  "Basic Adjectives": {
+    icon: "✨", duration: "5 min",
+    intro: "Adjectives describe nouns. They make your English more vivid and interesting.",
+    sections: [
+      { title: "Position of Adjectives", body: "In English, adjectives come BEFORE the noun (unlike Indonesian):\n• 'A **beautiful** city' (not 'a city beautiful')\n• 'An **old** wooden table'\n• 'A **tall**, **dark**, **handsome** man'\n\nOrder when multiple adjectives: Opinion → Size → Age → Shape → Color → Origin → Material + Noun\n'A lovely little old rectangular green French silver whittling knife'" },
+      { title: "Common Opposites", body: "big/small, tall/short, old/young, old/new, hot/cold, fast/slow, easy/difficult, happy/sad, rich/poor, clean/dirty, loud/quiet, dark/bright" },
+    ],
+    tip: "Describe 3 things around you using at least 2 adjectives each.",
+  },
+  "Hello & Goodbye": {
+    icon: "👋", duration: "3 min",
+    intro: "First impressions matter! Master greetings to start every conversation confidently.",
+    sections: [
+      { title: "Greetings by Time of Day", body: "• Good morning — until ~12pm\n• Good afternoon — 12pm to ~6pm\n• Good evening — after ~6pm\n• Good night — when parting at night (NOT a greeting!)\n\nInformal: Hi, Hey, Hello, What's up?, How's it going?" },
+      { title: "Goodbyes", body: "Formal: Goodbye, Farewell, Have a good day\nCasual: Bye, See you later, See you soon, Take care, Catch you later, Peace!\nSee you + time: 'See you tomorrow / next week / on Monday'" },
+    ],
+    tip: "Vary your greetings — using only 'hello' sounds robotic. Mix it up!",
+  },
+  "Introducing Yourself": {
+    icon: "🤝", duration: "5 min",
+    intro: "Self-introductions are the most common conversational situation. Have yours ready!",
+    sections: [
+      { title: "Basic Introduction Template", body: "'Hi, my name is [Name]. I'm from [city/country]. I'm a [job/student]. I [hobby/interest].'\n\nExample: 'Hi, I'm Budi. I'm from Surabaya, Indonesia. I'm a software engineer. I love football and cooking in my free time.'" },
+      { title: "Small Talk Follow-ups", body: "'Nice to meet you!' / 'Pleased to meet you!'\n'What do you do?' (= what is your job?)\n'Where are you from originally?'\n'How long have you been here?'\n'What brings you here?'" },
+    ],
+    tip: "Practice your intro until it sounds natural and effortless — under 30 seconds is ideal.",
+  },
+  "Asking Names & Origins": {
+    icon: "🌍", duration: "4 min",
+    intro: "These questions come up in literally every new conversation.",
+    sections: [
+      { title: "Asking for Names", body: "Formal: 'May I ask your name?' / 'What is your name?'\nCasual: 'What's your name?' / 'Who are you?' (use carefully — can sound rude)\nAfter mishearing: 'Sorry, could you repeat that?' / 'How do you spell that?'" },
+      { title: "Asking About Origins", body: "'Where are you from?' / 'Where do you come from?'\n'Are you from [city/country]?'\n'What's your hometown?'\n'Have you always lived here?'\n\nAnswering: 'I'm from Jakarta.' / 'I grew up in Bali but I'm originally from Medan.'" },
+    ],
+    tip: "Always show interest in the other person's answer — ask a follow-up question!",
+  },
+  "Polite Phrases": {
+    icon: "🎩", duration: "4 min",
+    intro: "Politeness is highly valued in English-speaking cultures. These phrases open doors.",
+    sections: [
+      { title: "Essential Polite Phrases", body: "Please — adds politeness to any request: 'Pass the salt, **please**.'\nThank you / Thanks — always acknowledge kindness\nYou're welcome / No problem / My pleasure — responding to thanks\nExcuse me — getting attention, passing by, interrupting\nI'm sorry / Sorry — apology or sympathy\nPardon me? / Sorry? — not hearing something" },
+      { title: "Making Requests Politely", body: "Blunt: 'Give me water.'\nPolite: 'Could I have some water, please?'\nMore polite: 'Would it be possible to get some water?'\nVery polite: 'I was wondering if I might trouble you for some water.'" },
+    ],
+    tip: "The magic phrase: 'Could you possibly...?' — works in almost any polite request.",
+  },
+  // INTERMEDIATE
+  "Past Simple vs Continuous": {
+    icon: "⏪", duration: "8 min",
+    intro: "These two past tenses work TOGETHER. Past Simple = completed action. Past Continuous = ongoing action that was interrupted.",
+    sections: [
+      { title: "Past Simple", body: "Formed: Subject + verb-ed (or irregular form)\n• 'I **walked** to the store.'\n• 'She **ate** dinner at 7pm.'\n• 'They **went** to Bali last summer.'\n\nSignal words: yesterday, last week/year, ago, in [year], at [time]" },
+      { title: "Past Continuous", body: "Formed: Subject + was/were + verb-ing\n• 'I **was reading** when she called.'\n• 'They **were sleeping** at midnight.'\n• 'It **was raining** all morning.'\n\nSignal words: while, when (for the interrupted action), at that moment, all day" },
+      { title: "Using Them Together", body: "Past Continuous sets the SCENE. Past Simple interrupts it.\n\n'I **was watching** TV when the earthquake **happened**.'\n'While she **was cooking**, he **arrived** home.'\n'They **were arguing** when I **walked** in.'" },
+    ],
+    tip: "Think of Past Continuous as a movie scene playing in the background.",
+  },
+  "Present Perfect": {
+    icon: "🔄", duration: "8 min",
+    intro: "Present Perfect connects the past to NOW. It's one of the most misunderstood tenses for Indonesian speakers.",
+    sections: [
+      { title: "Form", body: "Subject + have/has + past participle (3rd form)\n• 'I **have visited** London.' (at some point in my life)\n• 'She **has eaten** sushi before.'\n• 'They **have just** arrived.'\n• 'He **hasn't finished** yet.'" },
+      { title: "When to Use", body: "1. Life experiences (unspecified time): 'I **have** never **been** to Japan.'\n2. Recent events with present relevance: 'I **have lost** my keys.' (I don't have them now)\n3. With just/already/yet: 'She **has just** called. / Have you **eaten yet**?'\n4. Duration up to now (with for/since): 'I **have lived** here for 5 years. / since 2019.'" },
+      { title: "NOT with Specific Past Time", body: "❌ 'I have seen him yesterday.' — wrong! 'Yesterday' = finished time → use Past Simple\n✅ 'I **saw** him yesterday.'\n✅ 'I **have** seen him recently.' (no specific time)" },
+    ],
+    tip: "Ask yourself: 'Is the time specific?' If yes → Past Simple. If no/life experience → Present Perfect.",
+  },
+  "Future Forms": {
+    icon: "🔮", duration: "7 min",
+    intro: "English has several ways to talk about the future — each with a different meaning!",
+    sections: [
+      { title: "Will — Spontaneous & Predictions", body: "'I **will** call you later.' (spontaneous decision)\n'It **will** rain tomorrow.' (prediction/belief)\n'She **will** be a great doctor.' (opinion about future)\n\nNegative: won't = will not" },
+      { title: "Going To — Plans & Evidence", body: "'I'**m going to** visit my parents this weekend.' (already planned)\n'Look at those clouds — it'**s going to** rain.' (evidence now)\n'She'**s going to** have a baby!' (clear evidence)" },
+      { title: "Present Continuous for Future", body: "Use for definite arrangements (with people):\n'I'**m meeting** John tomorrow at 3pm.'\n'We'**re flying** to Bali on Friday.'\n'She'**s having** surgery next week.'" },
+    ],
+    tip: "Will = your thoughts. Going to = your plans. Present Continuous = your diary.",
+  },
+  "Used To / Would": {
+    icon: "🕰️", duration: "6 min",
+    intro: "Both express past habits or states that are no longer true — but they're not interchangeable.",
+    sections: [
+      { title: "Used To", body: "For past HABITS and past STATES:\n• 'I **used to** play football every day.' (habit)\n• 'She **used to** be very shy.' (state — she isn't now)\n• 'We **used to** live in Jakarta.' (state)\n\nNegative: 'I didn't use to like spicy food.'\nQuestion: 'Did you use to smoke?'" },
+      { title: "Would", body: "For past HABITS ONLY (not states!):\n• 'Every summer, we **would** go to the beach.' ✅\n• 'We **would** play outside until dark.' ✅\n• ❌ 'She would be shy.' — wrong! (state, not habit → use 'used to')" },
+    ],
+    tip: "If you can replace it with 'was/were', it's a state → use 'used to', NOT 'would'.",
+  },
+  "At the Restaurant": {
+    icon: "🍴", duration: "5 min",
+    intro: "Dining out in English? Here's everything you need from arriving to paying the bill.",
+    sections: [
+      { title: "Arriving & Ordering", body: "Arriving: 'A table for two, please.' / 'I have a reservation under [name].'\nOrdering: 'Could I have the [dish]?' / 'I'll go with the pasta.'\nAsking: 'What do you recommend?' / 'What's today's special?'\nDietary: 'I'm allergic to nuts.' / 'Can you make it without dairy?'" },
+      { title: "During & After", body: "'Excuse me, could we have more water?'\n'This is delicious, thank you!'\n'Could I have the bill/check, please?'\n'Is service included?'\n'Keep the change.' / 'Could you split the bill?'" },
+    ],
+    tip: "Before visiting an international restaurant, rehearse your order in English — builds confidence!",
+  },
+  "Shopping & Bargaining": {
+    icon: "🛍️", duration: "5 min",
+    intro: "Shopping vocabulary for both formal retail and casual markets.",
+    sections: [
+      { title: "In a Store", body: "'I'm just browsing, thanks.' (to avoid pushy sales staff)\n'Do you have this in a smaller/larger size?'\n'Can I try this on?' (clothing)\n'Is this on sale/reduced?'\n'Do you accept credit cards / do you take GoPay?'\n'I'd like to return/exchange this.'" },
+      { title: "Bargaining (Markets)", body: "'How much is this?'\n'That's a bit expensive. Could you lower the price?'\n'I'll give you [amount] for it.'\n'Would you take [amount]?'\n'I'll buy two if you give me a discount.'\n'Final price?'" },
+    ],
+    tip: "Smiling and being friendly goes a long way when bargaining — in any language!",
+  },
+  "Asking Directions": {
+    icon: "🗺️", duration: "5 min",
+    intro: "Getting lost is a great opportunity to practice English! Here's how.",
+    sections: [
+      { title: "Asking", body: "'Excuse me, how do I get to [place]?'\n'Is [place] far from here?'\n'Can you point me in the right direction?'\n'Am I going the right way for [place]?'" },
+      { title: "Understanding Directions", body: "Directions: turn left/right, go straight ahead, go past, cross the road, take the first/second turning\nDistance: It's about 5 minutes' walk / just around the corner / a 10-minute drive\nLandmarks: next to, opposite, between, behind, in front of, near\n\n'Go straight ahead, turn left at the traffic lights, and it's the second building on your right.'" },
+    ],
+    tip: "If you don't understand, say 'I'm sorry, could you say that again more slowly?' — always okay!",
+  },
+  "Making Plans": {
+    icon: "📅", duration: "5 min",
+    intro: "Arranging to meet, suggesting activities, and responding to invitations.",
+    sections: [
+      { title: "Suggesting & Inviting", body: "'Would you like to…?' / 'Do you want to…?'\n'How about [activity]?' / 'What about going to…?'\n'Why don't we…?' / 'Let's…!'\n'Are you free on Saturday?'" },
+      { title: "Accepting & Declining", body: "Accepting: 'That sounds great!' / 'I'd love to!' / 'Count me in!' / 'Sure, why not?'\nDeclining politely: 'I'm afraid I can't make it.' / 'I'm busy that day, sorry.' / 'Maybe next time?'\nPostponing: 'Could we do it another time?' / 'How about the following week?'" },
+    ],
+    tip: "Always suggest an alternative when declining — it shows you're still interested.",
+  },
+  "Skimming & Scanning": {
+    icon: "👁️", duration: "6 min",
+    intro: "You don't always need to read every word. These two techniques save time and boost comprehension.",
+    sections: [
+      { title: "Skimming — Get the Gist", body: "Skimming = reading quickly for the main idea.\n• Read the title, headings, first and last paragraph\n• Read the first sentence of each paragraph\n• Look at any bold text, images, or captions\n\nUse when: deciding if an article is worth reading, getting a general overview" },
+      { title: "Scanning — Find Specific Info", body: "Scanning = moving your eyes quickly to find a SPECIFIC piece of information.\n• You know what you're looking for (a name, number, date, keyword)\n• Don't read everything — let your eyes jump around\n\nUse when: looking up a word in a dictionary, finding a date in an article, searching for a price" },
+    ],
+    tip: "Practice scanning by looking for your name in a long list — train your eyes to jump!",
+  },
+  "Inference Skills": {
+    icon: "🔍", duration: "6 min",
+    intro: "Inference = understanding what is IMPLIED, not just stated. It's a critical reading skill.",
+    sections: [
+      { title: "What is Inference?", body: "The text says: 'Maria walked into the kitchen and sighed. The sink was full of dishes again.'\nWhat can we infer?\n✅ Someone hadn't done the dishes\n✅ Maria is probably frustrated\n✅ This has happened before ('again')\n\nNone of these are stated — you've inferred them!" },
+      { title: "How to Infer", body: "1. Ask: What do I know from the text?\n2. Ask: What do I know from my own experience?\n3. Combine → make a logical conclusion\n\nKey words that signal inference opportunities: 'but', 'however', 'although', 'despite', 'even though'" },
+    ],
+    tip: "When reading, ask yourself: 'What is the author NOT saying but wants me to understand?'",
+  },
+  "Vocabulary in Context": {
+    icon: "🔬", duration: "5 min",
+    intro: "You don't always need a dictionary. Context clues can unlock word meanings instantly.",
+    sections: [
+      { title: "Types of Context Clues", body: "1. Definition: 'The doctor prescribed an analgesic, **which is a painkiller**.'\n2. Example: 'She collected artifacts, **such as** pottery, coins, and tools.'\n3. Contrast: 'Unlike his **gregarious** sister, Tom was shy and quiet.'\n4. Synonym: 'The child was **lethargic**, exhausted from the long journey.'\n5. Antonym: 'She was **elated**, not sad at all.'" },
+      { title: "Strategy", body: "When you hit an unknown word:\n1. Don't stop — keep reading the whole sentence\n2. Look at words before and after\n3. Ask: is it positive or negative?\n4. Make a guess\n5. Check your guess against the full paragraph" },
+    ],
+    tip: "Try to guess 5 unknown words from context before checking a dictionary. This builds reading fluency.",
+  },
+  "Short Stories": {
+    icon: "📖", duration: "8 min",
+    intro: "Reading short stories in English improves vocabulary, grammar intuition, and cultural understanding simultaneously.",
+    sections: [
+      { title: "Mini Story: The Interview", body: "Sarah adjusted her blazer one last time before entering the glass building. She had prepared for this moment for weeks — rehearsing answers, researching the company, even practicing her handshake.\n\nThe receptionist smiled warmly. 'They're ready for you, Ms. Chen.'\n\nAs she stepped into the boardroom, Sarah reminded herself: *confidence, not perfection*. The panel of three turned to face her.\n\n'Tell us about yourself,' the woman in the centre began.\n\nSarah took a breath, smiled, and began. 'I've always believed that the best solutions come from listening first...'" },
+      { title: "Comprehension Check", body: "1. Where is Sarah going?\n2. How long did she prepare?\n3. What did she remind herself?\n4. What was the first question?\n5. What is Sarah's philosophy based on her answer?\n\nAnswers:\n1. A job interview at a company\n2. For weeks\n3. Confidence, not perfection\n4. 'Tell us about yourself'\n5. That good solutions come from listening" },
+    ],
+    tip: "Read one short story per week. Graded readers (Penguin Readers, Oxford Bookworms) are perfect for your level.",
+  },
+  "Give up / Give in / Give back": {
+    icon: "🎁", duration: "6 min",
+    intro: "Phrasal verbs with 'give' are incredibly common. Let's master them with real examples.",
+    sections: [
+      { title: "Give up", body: "Meaning: Stop doing something / Surrender\n• 'Don't **give up** — you're almost there!' (stop trying)\n• 'He **gave up** smoking last year.' (stop a habit)\n• 'The criminal **gave up** to the police.' (surrender)\n\nSynonyms: quit, stop, abandon, surrender" },
+      { title: "Give in", body: "Meaning: Yield / Accept defeat / Submit\n• 'She refused to **give in** to peer pressure.'\n• 'After hours of arguing, he finally **gave in**.'\n• 'Please **give in** your assignments by Friday.' (submit — British English)" },
+      { title: "Give back", body: "Meaning: Return something\n• 'Can you **give back** my pen?'\n• 'He **gave back** the money he borrowed.'\n• 'She wants to **give back** to her community.' (contribute)" },
+    ],
+    tip: "Use them in a sentence about your own life: 'I once gave up ___. I gave back ___ to someone.'",
+  },
+  "Look up / Look out / Look into": {
+    icon: "👀", duration: "6 min",
+    intro: "Phrasal verbs with 'look' — direction matters!",
+    sections: [
+      { title: "Look up", body: "Meaning: Search for information / Improve\n• 'I'll **look up** the word in the dictionary.'\n• '**Look up** her number on your phone.'\n• 'Business has been **looking up** lately.' (improving)" },
+      { title: "Look out", body: "Meaning: Be careful / Watch for danger\n• '**Look out!** There's a car coming!'\n• '**Look out** for pickpockets in the market.'\n• 'You should **look out** for that new film.' (watch for something positive)" },
+      { title: "Look into", body: "Meaning: Investigate / Examine closely\n• 'The police are **looking into** the matter.'\n• 'We'll **look into** your complaint.'\n• 'I'd like to **look into** that idea further.'" },
+    ],
+    tip: "Phrasal verbs are best learned in sentences. Write one sentence per phrasal verb every day.",
+  },
+  "Take off / Take over": {
+    icon: "✈️", duration: "5 min",
+    intro: "Take has many phrasal verb combinations — these two are especially useful.",
+    sections: [
+      { title: "Take off", body: "Meanings:\n1. Remove clothing: 'Please **take off** your shoes.'\n2. Airplane departure: 'The flight **takes off** at 8am.'\n3. Become successful suddenly: 'Her career really **took off** after that movie.'\n4. Leave suddenly: 'He **took off** without saying goodbye.'" },
+      { title: "Take over", body: "Meanings:\n1. Assume control: 'She **took over** as CEO last month.'\n2. Do someone's job for them: 'Can you **take over** while I'm away?'\n3. A company acquiring another: 'Google **took over** YouTube in 2006.'" },
+    ],
+    tip: "Context is everything with phrasal verbs — the same verb can mean totally different things!",
+  },
+  "Put up with / Put off": {
+    icon: "😤", duration: "5 min",
+    intro: "These are extremely common in everyday spoken English.",
+    sections: [
+      { title: "Put up with", body: "Meaning: Tolerate / Endure\n• 'I can't **put up with** this noise anymore!'\n• 'She **puts up with** a lot from her colleagues.'\n• 'How do you **put up with** the heat?'\n\nSynonyms: tolerate, stand, bear, endure" },
+      { title: "Put off", body: "Meanings:\n1. Postpone: 'Don't **put off** until tomorrow what you can do today.'\n2. Discourage/Disgust: 'The smell **put me off** my food.'\n3. Distract: 'Stop talking — you're **putting me off**!'" },
+    ],
+    tip: "Challenge: use 'put up with' and 'put off' in a text message to a friend today!",
+  },
+  // ADVANCED
+  "Writing Formal Emails": {
+    icon: "📧", duration: "8 min",
+    intro: "A well-written professional email can open doors. Master the formula and the vocabulary.",
+    sections: [
+      { title: "Email Structure", body: "1. Subject line — clear and specific\n2. Salutation — 'Dear Mr./Ms. [Last Name],' / 'Dear [First Name],' / 'To Whom It May Concern,'\n3. Opening — state your purpose\n4. Body — supporting details, one paragraph per point\n5. Closing — action/next step\n6. Sign-off — 'Yours sincerely,' (if you know the name) / 'Yours faithfully,' (if you don't) / 'Best regards,' / 'Kind regards,'" },
+      { title: "Formal Vocabulary Upgrades", body: "Instead of → Use this:\n'I want to...' → 'I would like to...'\n'Can you...' → 'Could you please...'\n'Sorry for...' → 'I apologize for...'\n'I need to...' → 'It is necessary for me to...'\n'Thanks' → 'Thank you for your time and consideration'\n'I'm emailing about' → 'I am writing with regard to'" },
+      { title: "Sample Opening Sentences", body: "'I am writing to inquire about the position advertised on your website.'\n'I am writing in response to your email dated 3 June.'\n'Further to our conversation yesterday, I would like to...'\n'Please find enclosed the documents you requested.'" },
+    ],
+    tip: "Before sending, read your email aloud. If it sounds awkward when spoken, revise it.",
+  },
+  "Meeting Vocabulary": {
+    icon: "🏢", duration: "7 min",
+    intro: "Meetings have their own language. Using the right phrases shows professionalism.",
+    sections: [
+      { title: "Starting a Meeting", body: "'Shall we get started?' / 'Let's get down to business.'\n'The purpose of today's meeting is to...'\n'We have three items on the agenda.'\n'I'd like to introduce [Name], who will be presenting today.'" },
+      { title: "During the Meeting", body: "Contributing: 'If I may add...' / 'Building on what [Name] said...'\nClarifying: 'Could you elaborate on that?' / 'What do you mean by...?'\nDisagreeing: 'I see your point, however...' / 'With respect, I think...'\nAgreeing: 'Absolutely.' / 'That's a valid point.' / 'I couldn't agree more.'" },
+      { title: "Closing the Meeting", body: "'Let's recap what we've agreed on.'\n'To summarize, the action items are...'\n'Who will be responsible for...?'\n'We'll reconvene on [date].'\n'Thank you all for your contributions.'" },
+    ],
+    tip: "Take notes during meetings using English — this forces active vocabulary use.",
+  },
+  "Presentations & Pitches": {
+    icon: "🎤", duration: "8 min",
+    intro: "Whether pitching an idea or presenting data, structure and language are everything.",
+    sections: [
+      { title: "Signpost Language", body: "Opening: 'Today I'll be talking about... / This presentation covers three main points...'\nSequencing: 'First... / Moving on to... / This brings me to... / Finally...'\nEmphasizing: 'The key point here is... / What I'd like to highlight is...'\nTransitioning: 'Now let's turn to... / With that in mind... / This leads us to...'\nClosing: 'To conclude... / In summary... / The main takeaway is...'" },
+      { title: "Handling Q&A", body: "'That's a great question.' (but don't overuse!)\n'I'm glad you raised that.'\n'Let me make sure I understand your question...'\n'I'll need to get back to you on that.'\n'That's slightly outside the scope of today's presentation, but...'" },
+    ],
+    tip: "Record your presentation on your phone and watch it back. Painful but transformative.",
+  },
+  "Negotiation Language": {
+    icon: "🤝", duration: "7 min",
+    intro: "Negotiation language is about being firm but polite — asserting your position without burning bridges.",
+    sections: [
+      { title: "Making Offers & Proposals", body: "'We'd be prepared to offer...'\n'What if we were to...?'\n'How does that sound?'\n'We could consider... if you were willing to...'" },
+      { title: "Pushing Back", body: "'I appreciate the offer, but...'\n'That's not quite what we had in mind.'\n'We were hoping for something closer to...'\n'I'm afraid that doesn't work for us.'\n'Is there any flexibility on your end?'" },
+      { title: "Reaching Agreement", body: "'I think we can work with that.'\n'That seems fair.'\n'Let's split the difference.'\n'We have a deal.' / 'Agreed.'\n'Let's put that in writing.'" },
+    ],
+    tip: "In negotiations, silence is powerful — don't rush to fill pauses. Let the other side speak.",
+  },
+  "Body Idioms": {
+    icon: "💪", duration: "7 min",
+    intro: "English is full of idioms using body parts. These are extremely common in conversation.",
+    sections: [
+      { title: "Head & Mind", body: "• Keep your head = stay calm: 'She kept her head during the crisis.'\n• Off the top of my head = without thinking carefully: 'Off the top of my head, I'd say around 50.'\n• Put your head together = collaborate: 'Let's put our heads together on this.'\n• Mind your own business = don't interfere" },
+      { title: "Hands & Arms", body: "• Give someone a hand = help: 'Can you give me a hand with this?'\n• Hands down = without question: 'She's hands down the best player.'\n• Lend a hand = assist\n• Cost an arm and a leg = very expensive: 'That restaurant costs an arm and a leg.'" },
+      { title: "Feet & Legs", body: "• Put your foot in it = say something awkward/wrong\n• Get cold feet = become nervous/hesitant\n• Stand on your own two feet = be independent\n• Drag your feet = be slow/reluctant" },
+    ],
+    tip: "Use one new idiom per day in a sentence — text a friend, write in a journal, say it out loud.",
+  },
+  "Animal Idioms": {
+    icon: "🦁", duration: "6 min",
+    intro: "Animals feature heavily in English idioms — often with surprising meanings!",
+    sections: [
+      { title: "Common Animal Idioms", body: "• Let the cat out of the bag = accidentally reveal a secret\n• Kill two birds with one stone = solve two problems at once\n• The elephant in the room = an obvious problem no one discusses\n• A wolf in sheep's clothing = a dangerous person who seems harmless\n• Hold your horses = wait, slow down\n• Smell a rat = suspect something is wrong\n• Straight from the horse's mouth = directly from the source\n• Crocodile tears = fake sadness" },
+    ],
+    tip: "When you learn an idiom, think of a real situation in your life where it would apply.",
+  },
+  "Weather Expressions": {
+    icon: "⛅", duration: "5 min",
+    intro: "Weather idioms are incredibly common — and they're often used about life situations, not actual weather!",
+    sections: [
+      { title: "Common Weather Expressions", body: "• Under the weather = feeling ill: 'I'm a bit under the weather today.'\n• Every cloud has a silver lining = every bad situation has a positive side\n• Storm in a teacup = a big fuss about something minor\n• Come rain or shine = no matter what happens\n• Take a rain check = decline now but offer to do it later\n• On cloud nine = extremely happy\n• It never rains but it pours = bad things happen all at once\n• Break the ice = start a conversation in a social situation" },
+    ],
+    tip: "Notice weather metaphors in English songs and films — they're everywhere!",
+  },
+  "Money Phrases": {
+    icon: "💰", duration: "6 min",
+    intro: "Money idioms appear constantly in news, business, and casual conversation.",
+    sections: [
+      { title: "Common Money Expressions", body: "• Cost a fortune / Cost an arm and a leg = very expensive\n• Break the bank = spend too much money\n• On a shoestring = with very little money: 'We traveled Europe on a shoestring.'\n• Money doesn't grow on trees = money is limited\n• In the black = profitable; In the red = losing money\n• Cut corners = do something cheaply and poorly\n• Foot the bill = pay for something\n• A penny for your thoughts = asking what someone is thinking\n• Penny-wise, pound-foolish = careful with small amounts, wasteful with large ones" },
+    ],
+    tip: "Read a financial news article (BBC Business, CNBC) and highlight every money idiom you find.",
+  },
+  "Mixed Conditionals": {
+    icon: "🔀", duration: "8 min",
+    intro: "Mixed conditionals combine time frames — past cause with present result, or present cause with past result.",
+    sections: [
+      { title: "Type 1: Past → Present", body: "If + Past Perfect (had done) → Would + base verb\nUse when: a past action has a present consequence\n\n'If I **had studied** harder, I **would be** a doctor now.'\n(I didn't study hard in the past → I'm not a doctor now)\n\n'If she **had taken** that job, she **would live** in New York today.'" },
+      { title: "Type 2: Present → Past", body: "If + Past Simple → Would + have + past participle\nUse when: a present state affects a hypothetical past outcome\n\n'If I **were** braver, I **would have spoken** up at the meeting.'\n(I'm not brave now → I didn't speak up in the past)\n\n'If he **weren't** so forgetful, he **wouldn't have lost** his passport.'" },
+    ],
+    tip: "Mixed conditionals are rare in speech but common in writing. Focus on recognizing them first.",
+  },
+  "Passive & Causative": {
+    icon: "🔄", duration: "7 min",
+    intro: "Passive voice shifts focus from WHO does something to WHAT happens. The causative makes someone else do something for you.",
+    sections: [
+      { title: "Passive Voice", body: "Form: be + past participle\n• Active: 'The chef **cooked** the meal.'\n• Passive: 'The meal **was cooked** by the chef.'\n\nUse passive when:\n• The doer is unknown: 'My car **was stolen**.'\n• The doer is unimportant: 'The report **has been submitted**.'\n• Formal/academic writing: 'It **has been found** that...'" },
+      { title: "Causative (Have/Get)", body: "Form: have/get + object + past participle\nMeaning: you arrange for someone else to do it\n\n• 'I **had** my hair **cut**.' (someone cut it for me)\n• 'She **got** her car **repaired**.' (a mechanic did it)\n• 'We're **having** the house **painted**.' (painters are doing it)\n\nWith Get: often implies difficulty or persuasion\n• 'I finally **got** him **to clean** his room.'" },
+    ],
+    tip: "News articles love passive voice. Read BBC News and circle every passive sentence.",
+  },
+  "Reported Speech": {
+    icon: "💬", duration: "7 min",
+    intro: "Reported speech (indirect speech) lets you relay what someone said. The tenses 'backshift' one step.",
+    sections: [
+      { title: "Tense Backshift", body: "Direct → Reported:\n• Present Simple → Past Simple: 'I **work** here.' → She said she **worked** there.\n• Present Continuous → Past Continuous: 'I**'m waiting**.' → He said he **was waiting**.\n• Past Simple → Past Perfect: 'I **saw** it.' → She said she **had seen** it.\n• Will → Would: 'I**'ll help**.' → He said he **would help**.\n• Can → Could: 'I **can** do it.' → She said she **could** do it." },
+      { title: "Other Changes", body: "Pronouns change: 'I love **you**' → She said she loved **him**.\nTime expressions change:\n• now → then\n• today → that day\n• yesterday → the day before\n• here → there\n• this → that\n\nReporting verbs: said, told, asked, mentioned, explained, warned, promised, suggested" },
+    ],
+    tip: "Summarize a conversation you had today using reported speech — 'He told me that...' / 'She asked whether...'",
+  },
+  "Inversion for Emphasis": {
+    icon: "⬆️", duration: "6 min",
+    intro: "Inversion puts auxiliary verbs before subjects for dramatic emphasis. It's common in formal writing and speeches.",
+    sections: [
+      { title: "Negative Adverbs", body: "When these appear at the START of a sentence, invert:\n• Never: '**Never have I** seen such courage.' (= I have never seen...)\n• Not only: '**Not only did** she win, she broke the record.'\n• Rarely: '**Rarely do we** get such opportunities.'\n• Seldom: '**Seldom has** the company faced such challenges.'\n• Hardly/Scarcely: '**Hardly had** I arrived when the phone rang.'" },
+      { title: "Other Inversion Triggers", body: "• Only: 'Only then **did I** understand.'\n• So/Such: '**So difficult was** the exam that many failed.'\n• Conditional (no 'if'): '**Had I known**, I would have called.' (= If I had known)\n• '**Were I** you, I would apologize.' (= If I were you)" },
+    ],
+    tip: "Inversion is literary and formal — use it in essays and speeches for impact, not in casual conversation.",
+  },
+  "Essay Structure": {
+    icon: "📄", duration: "8 min",
+    intro: "A well-structured essay is like a good argument — it leads the reader logically from question to conclusion.",
+    sections: [
+      { title: "The Five-Paragraph Structure", body: "1. Introduction\n   • Hook (attention-grabbing opening)\n   • Background/context\n   • Thesis statement (your main argument)\n\n2–4. Body Paragraphs (one idea each)\n   • Topic sentence (states the paragraph's main point)\n   • Evidence/example\n   • Analysis (explain WHY it matters)\n   • Link back to thesis\n\n5. Conclusion\n   • Restate thesis (in different words)\n   • Summary of main points\n   • Closing thought / wider implication" },
+      { title: "Linking Words", body: "Adding ideas: Furthermore, Moreover, In addition, Additionally\nContrasting: However, Nevertheless, On the other hand, In contrast\nCause/Effect: Therefore, Consequently, As a result, Hence\nExemplifying: For instance, For example, To illustrate\nConcluding: In conclusion, To summarize, Ultimately, Overall" },
+    ],
+    tip: "Write your thesis statement first. Everything else in the essay should support or prove it.",
+  },
+  "Argumentative Language": {
+    icon: "⚖️", duration: "7 min",
+    intro: "Persuasive academic writing uses specific language patterns to present and defend arguments.",
+    sections: [
+      { title: "Stating Your Position", body: "'It is argued here that...'\n'This essay will contend that...'\n'The position taken in this paper is that...'\n'Evidence strongly suggests that...'" },
+      { title: "Acknowledging Counter-arguments", body: "This makes your argument stronger, not weaker!\n'While it is true that...'\n'Proponents of X argue that... however...'\n'Although [counterpoint], [your position]...'\n'Critics may contend that... nevertheless...'" },
+      { title: "Concluding Strongly", body: "'The evidence presented above clearly demonstrates...'\n'It can therefore be concluded that...'\n'These findings strongly support the view that...'\n'The implications of this are significant: ...'" },
+    ],
+    tip: "The best academic writers anticipate objections and address them directly.",
+  },
+  "Hedging & Boosting": {
+    icon: "🎛️", duration: "6 min",
+    intro: "Academic writing rarely makes absolute claims. 'Hedging' expresses caution; 'boosting' shows confidence.",
+    sections: [
+      { title: "Hedging (Caution)", body: "When you're not 100% certain:\n• Modal verbs: may, might, could, should, would\n• 'It **may** be the case that...'\n• 'This **could** suggest that...'\n• 'There **appears** to be a link between...'\n• 'The results **seem** to indicate...'\n• 'It is **possible** that...'\n• 'This **tends** to be...'" },
+      { title: "Boosting (Confidence)", body: "When evidence is strong:\n• 'This **clearly** demonstrates...'\n• 'It is **evident** that...'\n• '**Undoubtedly**, the results show...'\n• 'The data **strongly** supports...'\n• 'There is **little doubt** that...'\n• 'It is **well established** that...'" },
+    ],
+    tip: "Read a journal article abstract and identify: which sentences hedge, which boost?",
+  },
+  "Citations & References": {
+    icon: "📚", duration: "6 min",
+    intro: "Proper citation is essential in academic English. It shows intellectual honesty and supports your arguments.",
+    sections: [
+      { title: "In-text Citation Language", body: "• 'According to Smith (2022), the results were significant.'\n• 'As Jones (2021) notes, the pattern is consistent.'\n• '[Author] argues/claims/suggests/contends/asserts/states that...'\n• 'This is supported by research conducted by Brown (2020).'\n• 'Studies have shown (Lee, 2019; Kim, 2020) that...'" },
+      { title: "Paraphrasing vs Quoting", body: "Prefer paraphrase over direct quotation in academic writing:\n✅ Paraphrase: 'Smith (2022) found a strong correlation between sleep and memory.'\n✅ Direct quote (sparingly): Smith describes this as 'a remarkable and consistent finding' (2022, p.47).\n\nAlways cite: facts you didn't know before, other people's opinions, statistics and data." },
+    ],
+    tip: "Use citation management tools like Zotero (free) to keep your references organized.",
+  },
+};
+
+const DAILY_TIPS = [
+  "🎧 Listen to English podcasts for 15 minutes today — even while commuting!",
+  "✍️ Write 3 sentences using a new word you learned this week.",
+  "🪞 Practice speaking out loud in front of a mirror for 5 minutes.",
+  "📺 Watch a short YouTube video in English without subtitles first, then again with them.",
+  "📖 Read one paragraph of an English article and summarize it in your own words.",
+  "💬 Try to think in English for one hour today — no translation!",
+  "🔁 Review 10 vocabulary cards from this week before bed.",
+];
+
+// ─── REDUCER ─────────────────────────────────────────────────────────────────
+
+const initialState = {
+  completedModules: [],
+  xp: 0,
+  streak: 3,
+  lastQuizScore: null,
+  darkMode: true,
+  dailyTipIndex: 0,
+};
+
+function reducer(state, action) {
+  switch (action.type) {
+    case "COMPLETE_MODULE":
+      if (state.completedModules.includes(action.id)) return state;
+      return { ...state, completedModules: [...state.completedModules, action.id], xp: state.xp + action.xp };
+    case "SET_SCORE":
+      return { ...state, lastQuizScore: action.score };
+    case "ADD_XP":
+      return { ...state, xp: state.xp + action.amount };
+    case "TOGGLE_DARK":
+      return { ...state, darkMode: !state.darkMode };
+    default:
+      return state;
+  }
+}
+
+// ─── COMPONENTS ──────────────────────────────────────────────────────────────
+
+function XPBar({ xp, dark }) {
+  const level = Math.floor(xp / 500) + 1;
+  const progress = ((xp % 500) / 500) * 100;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <span style={{ fontSize: 12, color: dark ? "#a78bfa" : "#7c3aed", fontWeight: 700 }}>Lv.{level}</span>
+      <div style={{ flex: 1, height: 8, background: dark ? "#2d2d4e" : "#e5e7eb", borderRadius: 99, overflow: "hidden", minWidth: 80 }}>
+        <div style={{ width: `${progress}%`, height: "100%", background: "linear-gradient(90deg, #8b5cf6, #ec4899)", borderRadius: 99, transition: "width 0.6s ease" }} />
+      </div>
+      <span style={{ fontSize: 11, color: dark ? "#6b7280" : "#9ca3af" }}>{xp} XP</span>
+    </div>
+  );
+}
+
+function LessonModal({ lesson, dark, onClose }) {
+  const content = LESSON_CONTENT[lesson];
+  if (!content) return null;
+
+  return (
+    <div onClick={onClose} style={{
+      position: "fixed", inset: 0, zIndex: 500,
+      background: "rgba(0,0,0,0.7)", backdropFilter: "blur(4px)",
+      display: "flex", alignItems: "flex-end", justifyContent: "center",
+      padding: "0",
+    }}>
+      <div onClick={e => e.stopPropagation()} style={{
+        background: dark ? "#13131f" : "#fff",
+        borderRadius: "24px 24px 0 0",
+        width: "100%", maxWidth: 680,
+        maxHeight: "88vh", overflowY: "auto",
+        padding: "0 0 32px",
+        animation: "slideUp 0.3s ease",
+      }}>
+        {/* Handle bar */}
+        <div style={{ display: "flex", justifyContent: "center", padding: "12px 0 4px" }}>
+          <div style={{ width: 40, height: 4, borderRadius: 99, background: dark ? "#2d2d4e" : "#e5e7eb" }} />
+        </div>
+
+        {/* Header */}
+        <div style={{
+          padding: "16px 24px 20px",
+          borderBottom: `1px solid ${dark ? "#1e1e35" : "#e5e7eb"}`,
+          position: "sticky", top: 0,
+          background: dark ? "#13131f" : "#fff",
+          zIndex: 10,
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+              <span style={{ fontSize: 32 }}>{content.icon}</span>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: dark ? "#f1f5f9" : "#0f172a" }}>{lesson}</h2>
+                <span style={{ fontSize: 12, color: dark ? "#6b7280" : "#9ca3af" }}>⏱ {content.duration} read</span>
+              </div>
+            </div>
+            <button onClick={onClose} style={{
+              width: 32, height: 32, borderRadius: 99, border: "none", cursor: "pointer",
+              background: dark ? "#2d2d4e" : "#f3f4f6", color: dark ? "#a1a1aa" : "#6b7280",
+              fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+            }}>✕</button>
+          </div>
+        </div>
+
+        <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: 20 }}>
+          {/* Intro */}
+          <p style={{
+            margin: 0, fontSize: 15, lineHeight: 1.7,
+            color: dark ? "#c4b5fd" : "#6d28d9",
+            background: dark ? "#8b5cf611" : "#f5f3ff",
+            padding: "14px 16px", borderRadius: 12,
+            borderLeft: "3px solid #8b5cf6",
+          }}>{content.intro}</p>
+
+          {/* Sections */}
+          {content.sections.map((sec, i) => (
+            <div key={i} style={{
+              background: dark ? "#1a1a2e" : "#f9fafb",
+              borderRadius: 16, padding: "16px 18px",
+              border: `1px solid ${dark ? "#2d2d4e" : "#e5e7eb"}`,
+            }}>
+              <h3 style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 700, color: dark ? "#f1f5f9" : "#0f172a", display: "flex", gap: 8, alignItems: "center" }}>
+                <span style={{ display: "inline-flex", width: 22, height: 22, borderRadius: 99, background: "linear-gradient(135deg,#8b5cf6,#ec4899)", alignItems: "center", justifyContent: "center", fontSize: 11, color: "#fff", fontWeight: 800, flexShrink: 0 }}>{i + 1}</span>
+                {sec.title}
+              </h3>
+              <div style={{ fontSize: 14, lineHeight: 1.8, color: dark ? "#d1d5db" : "#374151", whiteSpace: "pre-wrap" }}>
+                {sec.body.split("\n").map((line, li) => {
+                  if (line.startsWith("•") || line.startsWith("✅") || line.startsWith("❌") || line.match(/^\d+\./)) {
+                    return (
+                      <div key={li} style={{ marginBottom: 4 }}>
+                        {line.split(/\*\*(.*?)\*\*/g).map((part, pi) =>
+                          pi % 2 === 1
+                            ? <strong key={pi} style={{ color: dark ? "#a78bfa" : "#7c3aed" }}>{part}</strong>
+                            : part
+                        )}
+                      </div>
+                    );
+                  }
+                  if (line === "") return <div key={li} style={{ height: 8 }} />;
+                  return (
+                    <div key={li} style={{ marginBottom: 2 }}>
+                      {line.split(/\*\*(.*?)\*\*/g).map((part, pi) =>
+                        pi % 2 === 1
+                          ? <strong key={pi} style={{ color: dark ? "#a78bfa" : "#7c3aed" }}>{part}</strong>
+                          : part
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          {/* Tip */}
+          <div style={{
+            background: dark ? "#1a2a1a" : "#f0fdf4",
+            border: "1px solid #4ade8033",
+            borderRadius: 14, padding: "14px 16px",
+            display: "flex", gap: 10, alignItems: "flex-start",
+          }}>
+            <span style={{ fontSize: 20, flexShrink: 0 }}>💡</span>
+            <p style={{ margin: 0, fontSize: 13, color: dark ? "#86efac" : "#15803d", lineHeight: 1.6 }}>
+              <strong>Pro Tip:</strong> {content.tip}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ModuleCard({ mod, levelColor, completed, onComplete, dark }) {
+  const [expanded, setExpanded] = useState(false);
+  const [activeLesson, setActiveLesson] = useState(null);
+
+  return (
+    <>
+      {activeLesson && (
+        <LessonModal lesson={activeLesson} dark={dark} onClose={() => setActiveLesson(null)} />
+      )}
+      <div onClick={() => setExpanded(!expanded)} style={{
+        background: dark ? (completed ? "rgba(139,92,246,0.12)" : "#1a1a2e") : (completed ? "rgba(139,92,246,0.06)" : "#fff"),
+        border: `1px solid ${completed ? levelColor + "44" : dark ? "#2d2d4e" : "#e5e7eb"}`,
+        borderRadius: 16, padding: "18px 20px", cursor: "pointer",
+        transition: "all 0.2s ease",
+        transform: "translateY(0)",
+      }}
+        onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"}
+        onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span style={{ fontSize: 28 }}>{mod.icon}</span>
+          <div style={{ flex: 1 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: dark ? "#f1f5f9" : "#0f172a" }}>{mod.title}</h3>
+              <span style={{ fontSize: 12, fontWeight: 600, color: levelColor, background: levelColor + "22", padding: "3px 8px", borderRadius: 20 }}>{mod.xp} XP</span>
+            </div>
+            <p style={{ margin: "4px 0 0", fontSize: 12, color: dark ? "#6b7280" : "#9ca3af" }}>{mod.description}</p>
+          </div>
+          <span style={{ color: dark ? "#6b7280" : "#d1d5db", fontSize: 14, flexShrink: 0 }}>{expanded ? "▲" : "▼"}</span>
+          {completed && <span style={{ color: levelColor, fontSize: 18, flexShrink: 0 }}>✓</span>}
+        </div>
+        {expanded && (
+          <div style={{ marginTop: 14, borderTop: `1px solid ${dark ? "#2d2d4e" : "#e5e7eb"}`, paddingTop: 12 }}>
+            <p style={{ fontSize: 12, fontWeight: 700, color: dark ? "#6b7280" : "#9ca3af", margin: "0 0 10px", letterSpacing: 0.5 }}>LESSONS — tap to study</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
+              {mod.lessons.map((l, i) => {
+                const hasContent = !!LESSON_CONTENT[l];
+                return (
+                  <button key={i} onClick={e => {
+                    e.stopPropagation();
+                    if (hasContent) setActiveLesson(l);
+                  }} style={{
+                    display: "flex", alignItems: "center", gap: 10,
+                    padding: "10px 14px", borderRadius: 12, border: "none", cursor: hasContent ? "pointer" : "default",
+                    background: dark ? "#111827" : "#f3f4f6",
+                    textAlign: "left", width: "100%",
+                    transition: "all 0.15s",
+                    opacity: hasContent ? 1 : 0.6,
+                  }}
+                    onMouseEnter={e => { if (hasContent) { e.currentTarget.style.background = "#8b5cf622"; e.currentTarget.style.borderColor = "#8b5cf6"; } }}
+                    onMouseLeave={e => { e.currentTarget.style.background = dark ? "#111827" : "#f3f4f6"; }}
+                  >
+                    <span style={{
+                      width: 24, height: 24, borderRadius: 99, flexShrink: 0,
+                      background: hasContent ? "linear-gradient(135deg,#8b5cf6,#ec4899)" : (dark ? "#2d2d4e" : "#e5e7eb"),
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      fontSize: 11, color: hasContent ? "#fff" : (dark ? "#6b7280" : "#9ca3af"), fontWeight: 700,
+                    }}>{i + 1}</span>
+                    <span style={{ fontSize: 13, fontWeight: 500, color: dark ? "#e5e7eb" : "#374151", flex: 1 }}>{l}</span>
+                    {hasContent && <span style={{ fontSize: 12, color: "#8b5cf6", fontWeight: 600 }}>Read →</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {!completed && (
+              <button onClick={e => { e.stopPropagation(); onComplete(mod.id, mod.xp); }} style={{
+                padding: "10px 20px", borderRadius: 10, border: "none", cursor: "pointer",
+                background: `linear-gradient(135deg, ${levelColor}, ${levelColor}88)`,
+                color: "#000", fontWeight: 700, fontSize: 13, transition: "opacity 0.2s"
+              }}>Mark Complete ✓</button>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function QuizSection({ dark, dispatch }) {
+  const [qIndex, setQIndex] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [fillValue, setFillValue] = useState("");
+  const [matchSelections, setMatchSelections] = useState({});
+  const [showResult, setShowResult] = useState(false);
+  const [score, setScore] = useState(0);
+  const [levelFilter, setLevelFilter] = useState("all");
+  const [finished, setFinished] = useState(false);
+  const [shake, setShake] = useState(false);
+  const [celebrate, setCelebrate] = useState(false);
+
+  const filtered = levelFilter === "all" ? QUIZ_BANK : QUIZ_BANK.filter(q => q.level === levelFilter);
+  const q = filtered[qIndex % filtered.length];
+
+  const triggerShake = () => { setShake(true); setTimeout(() => setShake(false), 500); };
+  const triggerCelebrate = () => { setCelebrate(true); setTimeout(() => setCelebrate(false), 800); };
+
+  const handleSubmit = () => {
+    let correct = false;
+    if (q.type === "mc") correct = selected === q.answer;
+    if (q.type === "fill") correct = fillValue.trim().toLowerCase() === q.answer.toLowerCase();
+    if (q.type === "match") {
+      correct = q.pairs.every((p, i) => matchSelections[i] === p.meaning);
+    }
+    if (correct) { triggerCelebrate(); setScore(s => s + 1); dispatch({ type: "ADD_XP", amount: 20 }); }
+    else triggerShake();
+    setShowResult(true);
+  };
+
+  const handleNext = () => {
+    if (qIndex + 1 >= filtered.length) { setFinished(true); dispatch({ type: "SET_SCORE", score: Math.round((score / filtered.length) * 100) }); return; }
+    setQIndex(i => i + 1); setSelected(null); setFillValue(""); setMatchSelections({}); setShowResult(false);
+  };
+
+  const reset = () => { setQIndex(0); setSelected(null); setFillValue(""); setMatchSelections({}); setShowResult(false); setScore(0); setFinished(false); };
+
+  const cardStyle = {
+    background: dark ? "#1a1a2e" : "#fff",
+    border: `1px solid ${dark ? "#2d2d4e" : "#e5e7eb"}`,
+    borderRadius: 20, padding: 24,
+    animation: shake ? "shake 0.5s ease" : celebrate ? "pop 0.8s ease" : "none",
+  };
+
+  if (finished) return (
+    <div style={{ ...cardStyle, textAlign: "center" }}>
+      <div style={{ fontSize: 64, marginBottom: 16 }}>{score / filtered.length >= 0.7 ? "🎉" : "📚"}</div>
+      <h2 style={{ color: dark ? "#f1f5f9" : "#0f172a", margin: "0 0 8px" }}>Quiz Complete!</h2>
+      <p style={{ color: dark ? "#6b7280" : "#9ca3af", marginBottom: 20 }}>Score: {score}/{filtered.length} — {Math.round((score / filtered.length) * 100)}%</p>
+      <div style={{ width: "100%", height: 12, background: dark ? "#2d2d4e" : "#e5e7eb", borderRadius: 99, overflow: "hidden", marginBottom: 20 }}>
+        <div style={{ width: `${(score / filtered.length) * 100}%`, height: "100%", background: score / filtered.length >= 0.7 ? "linear-gradient(90deg, #4ade80, #22d3ee)" : "linear-gradient(90deg, #f87171, #fb923c)", borderRadius: 99 }} />
+      </div>
+      <button onClick={reset} style={{ padding: "10px 24px", borderRadius: 12, border: "none", background: "linear-gradient(135deg, #8b5cf6, #ec4899)", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>Try Again 🔄</button>
+    </div>
+  );
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+        {["all", "beginner", "intermediate", "advanced"].map(l => (
+          <button key={l} onClick={() => { setLevelFilter(l); reset(); }} style={{
+            padding: "6px 14px", borderRadius: 20, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 600,
+            background: levelFilter === l ? "linear-gradient(135deg, #8b5cf6, #ec4899)" : dark ? "#2d2d4e" : "#f3f4f6",
+            color: levelFilter === l ? "#fff" : dark ? "#a1a1aa" : "#4b5563",
+          }}>{l.charAt(0).toUpperCase() + l.slice(1)}</button>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12, alignItems: "center" }}>
+        <span style={{ fontSize: 13, color: dark ? "#6b7280" : "#9ca3af" }}>Question {qIndex + 1}/{filtered.length}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: "#8b5cf6" }}>{score} correct</span>
+      </div>
+      <div style={{ height: 4, background: dark ? "#2d2d4e" : "#e5e7eb", borderRadius: 99, marginBottom: 20, overflow: "hidden" }}>
+        <div style={{ width: `${((qIndex) / filtered.length) * 100}%`, height: "100%", background: "linear-gradient(90deg, #8b5cf6, #ec4899)", transition: "width 0.4s ease" }} />
+      </div>
+
+      <div style={cardStyle}>
+        <div style={{ display: "flex", gap: 8, marginBottom: 14, alignItems: "center" }}>
+          <span style={{ fontSize: 11, padding: "3px 10px", borderRadius: 20, background: q.level === "beginner" ? "#4ade8022" : q.level === "intermediate" ? "#60a5fa22" : "#f472b622", color: q.level === "beginner" ? "#4ade80" : q.level === "intermediate" ? "#60a5fa" : "#f472b6", fontWeight: 700 }}>{q.level}</span>
+          <span style={{ fontSize: 11, color: dark ? "#6b7280" : "#9ca3af" }}>{q.topic}</span>
+          <span style={{ fontSize: 11, padding: "3px 10px", borderRadius: 20, background: dark ? "#2d2d4e" : "#f3f4f6", color: dark ? "#a1a1aa" : "#6b7280" }}>{q.type === "mc" ? "Multiple Choice" : q.type === "fill" ? "Fill in Blank" : "Matching"}</span>
+        </div>
+
+        <p style={{ fontSize: 16, fontWeight: 600, color: dark ? "#f1f5f9" : "#0f172a", marginBottom: 20, lineHeight: 1.5 }}>{q.question}</p>
+
+        {q.type === "mc" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {q.options.map((opt, i) => {
+              let bg = dark ? "#111827" : "#f9fafb";
+              let border = dark ? "#2d2d4e" : "#e5e7eb";
+              let col = dark ? "#e5e7eb" : "#374151";
+              if (!showResult && selected === i) { bg = "#8b5cf622"; border = "#8b5cf6"; col = "#8b5cf6"; }
+              if (showResult && i === q.answer) { bg = "#4ade8022"; border = "#4ade80"; col = "#4ade80"; }
+              if (showResult && selected === i && i !== q.answer) { bg = "#f8717122"; border = "#f87171"; col = "#f87171"; }
+              return (
+                <button key={i} onClick={() => !showResult && setSelected(i)} style={{
+                  padding: "12px 16px", borderRadius: 12, border: `2px solid ${border}`,
+                  background: bg, color: col, textAlign: "left", cursor: showResult ? "default" : "pointer",
+                  fontWeight: 500, fontSize: 14, transition: "all 0.2s"
+                }}>{String.fromCharCode(65 + i)}. {opt}</button>
+              );
+            })}
+          </div>
+        )}
+
+        {q.type === "fill" && (
+          <div>
+            <p style={{ fontSize: 13, color: dark ? "#6b7280" : "#9ca3af", marginBottom: 8 }}>Hint: {q.hint}</p>
+            <input value={fillValue} onChange={e => !showResult && setFillValue(e.target.value)}
+              placeholder="Type your answer..."
+              style={{
+                width: "100%", padding: "12px 16px", borderRadius: 12, border: `2px solid ${showResult ? (fillValue.trim().toLowerCase() === q.answer.toLowerCase() ? "#4ade80" : "#f87171") : dark ? "#2d2d4e" : "#e5e7eb"}`,
+                background: dark ? "#111827" : "#f9fafb", color: dark ? "#f1f5f9" : "#0f172a",
+                fontSize: 15, outline: "none", boxSizing: "border-box",
+                transition: "border 0.2s"
+              }} />
+          </div>
+        )}
+
+        {q.type === "match" && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <div>
+              <p style={{ fontSize: 12, fontWeight: 700, color: dark ? "#6b7280" : "#9ca3af", marginBottom: 8 }}>WORDS</p>
+              {q.pairs.map((p, i) => (
+                <div key={i} style={{ padding: "10px 14px", borderRadius: 10, background: dark ? "#111827" : "#f9fafb", border: `1px solid ${dark ? "#2d2d4e" : "#e5e7eb"}`, marginBottom: 8, fontSize: 14, fontWeight: 600, color: dark ? "#f1f5f9" : "#0f172a" }}>{p.word}</div>
+              ))}
+            </div>
+            <div>
+              <p style={{ fontSize: 12, fontWeight: 700, color: dark ? "#6b7280" : "#9ca3af", marginBottom: 8 }}>MEANINGS</p>
+              {[...q.pairs].sort(() => Math.random() > 0.5 ? 1 : -1).map((p, i) => (
+                <button key={i} onClick={() => {
+                  if (showResult) return;
+                  const wordIndex = q.pairs.findIndex(pair => !Object.values(matchSelections).includes(pair.meaning) && !Object.keys(matchSelections).includes(String(q.pairs.indexOf(pair))));
+                  setMatchSelections(prev => ({ ...prev, [Object.keys(prev).length]: p.meaning }));
+                }} style={{
+                  display: "block", width: "100%", padding: "10px 14px", borderRadius: 10, marginBottom: 8, cursor: showResult ? "default" : "pointer",
+                  background: Object.values(matchSelections).includes(p.meaning) ? "#8b5cf622" : dark ? "#111827" : "#f9fafb",
+                  border: `1px solid ${Object.values(matchSelections).includes(p.meaning) ? "#8b5cf6" : dark ? "#2d2d4e" : "#e5e7eb"}`,
+                  color: Object.values(matchSelections).includes(p.meaning) ? "#8b5cf6" : dark ? "#e5e7eb" : "#374151",
+                  fontSize: 13, textAlign: "left",
+                }}>{p.meaning}</button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {showResult && q.explanation && (
+          <div style={{ marginTop: 16, padding: "12px 16px", borderRadius: 12, background: dark ? "#1e3a2a" : "#f0fdf4", border: "1px solid #4ade8044" }}>
+            <p style={{ margin: 0, fontSize: 13, color: "#4ade80", lineHeight: 1.6 }}>💡 {q.explanation}</p>
+          </div>
+        )}
+
+        <div style={{ marginTop: 20, display: "flex", gap: 10 }}>
+          {!showResult ? (
+            <button onClick={handleSubmit} disabled={q.type === "mc" ? selected === null : q.type === "fill" ? !fillValue.trim() : Object.keys(matchSelections).length < q.pairs?.length}
+              style={{ flex: 1, padding: "12px", borderRadius: 12, border: "none", background: "linear-gradient(135deg, #8b5cf6, #ec4899)", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14, opacity: (q.type === "mc" ? selected === null : q.type === "fill" ? !fillValue.trim() : false) ? 0.4 : 1 }}>Check Answer</button>
+          ) : (
+            <button onClick={handleNext} style={{ flex: 1, padding: "12px", borderRadius: 12, border: "none", background: "linear-gradient(135deg, #8b5cf6, #ec4899)", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>Next Question →</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PhrasebookSection({ dark }) {
+  const [activeTab, setActiveTab] = useState("formal");
+  const [copied, setCopied] = useState(null);
+
+  const tabs = [
+    { key: "formal", label: "Formal", icon: "🎩" },
+    { key: "casual", label: "Casual", icon: "😎" },
+    { key: "business", label: "Business", icon: "💼" },
+    { key: "travel", label: "Travel", icon: "✈️" },
+  ];
+
+  const handleCopy = (phrase, i) => {
+    navigator.clipboard?.writeText(phrase).catch(() => {});
+    setCopied(i);
+    setTimeout(() => setCopied(null), 1500);
+  };
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+        {tabs.map(t => (
+          <button key={t.key} onClick={() => setActiveTab(t.key)} style={{
+            padding: "8px 16px", borderRadius: 20, border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600,
+            background: activeTab === t.key ? "linear-gradient(135deg, #8b5cf6, #ec4899)" : dark ? "#2d2d4e" : "#f3f4f6",
+            color: activeTab === t.key ? "#fff" : dark ? "#a1a1aa" : "#4b5563",
+          }}>{t.icon} {t.label}</button>
+        ))}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {PHRASEBOOK[activeTab].map((item, i) => (
+          <div key={i} style={{
+            padding: "16px 18px", borderRadius: 16,
+            background: dark ? "#1a1a2e" : "#fff",
+            border: `1px solid ${dark ? "#2d2d4e" : "#e5e7eb"}`,
+            transition: "all 0.2s", cursor: "pointer",
+          }}
+            onMouseEnter={e => e.currentTarget.style.borderColor = "#8b5cf6"}
+            onMouseLeave={e => e.currentTarget.style.borderColor = dark ? "#2d2d4e" : "#e5e7eb"}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+              <div style={{ flex: 1 }}>
+                <p style={{ margin: "0 0 6px", fontSize: 15, fontWeight: 600, color: dark ? "#f1f5f9" : "#0f172a", fontStyle: "italic" }}>"{item.phrase}"</p>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 12, color: dark ? "#6b7280" : "#9ca3af" }}>💬 {item.use}</span>
+                  <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 20, background: "#8b5cf622", color: "#8b5cf6", fontWeight: 600 }}>{item.context}</span>
+                </div>
+              </div>
+              <button onClick={() => handleCopy(item.phrase, i)} style={{
+                padding: "6px 12px", borderRadius: 10, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 600, flexShrink: 0,
+                background: copied === i ? "#4ade8022" : dark ? "#2d2d4e" : "#f3f4f6",
+                color: copied === i ? "#4ade80" : dark ? "#a1a1aa" : "#6b7280",
+                transition: "all 0.2s"
+              }}>{copied === i ? "✓ Copied!" : "Copy"}</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ResourcesSection({ dark }) {
+  const [levelFilter, setLevelFilter] = useState("all");
+  const filtered = levelFilter === "all" ? RESOURCES : RESOURCES.filter(r => r.level === levelFilter);
+  const levelColor = { beginner: "#4ade80", intermediate: "#60a5fa", advanced: "#f472b6" };
+
+  return (
+    <div>
+      {/* Info banner */}
+      <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", borderRadius: 12, background: dark ? "#1a1a2e" : "#f8fafc", border: `1px solid ${dark ? "#2d2d4e" : "#e5e7eb"}`, marginBottom: 18 }}>
+        <span style={{ fontSize: 18, flexShrink: 0 }}>ℹ️</span>
+        <p style={{ margin: 0, fontSize: 13, color: dark ? "#a1a1aa" : "#6b7280", lineHeight: 1.5 }}>
+          Semua link membuka <strong style={{ color: dark ? "#e5e7eb" : "#374151" }}>channel/playlist resmi YouTube</strong> di tab baru — tidak akan expired karena bukan link video individual.
+        </p>
+      </div>
+
+      <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+        {["all", "beginner", "intermediate", "advanced"].map(l => (
+          <button key={l} onClick={() => setLevelFilter(l)} style={{
+            padding: "6px 14px", borderRadius: 20, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 600,
+            background: levelFilter === l ? "linear-gradient(135deg, #8b5cf6, #ec4899)" : dark ? "#2d2d4e" : "#f3f4f6",
+            color: levelFilter === l ? "#fff" : dark ? "#a1a1aa" : "#4b5563",
+          }}>{l.charAt(0).toUpperCase() + l.slice(1)}</button>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {filtered.map(r => (
+          <a key={r.id} href={r.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+            <div style={{
+              background: dark ? "#1a1a2e" : "#fff",
+              border: `1px solid ${dark ? "#2d2d4e" : "#e5e7eb"}`,
+              borderRadius: 16, overflow: "hidden",
+              display: "flex", alignItems: "stretch",
+              transition: "all 0.2s", cursor: "pointer",
+            }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = r.color; e.currentTarget.style.boxShadow = `0 4px 24px ${r.color}22`; e.currentTarget.style.transform = "translateY(-2px)"; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = dark ? "#2d2d4e" : "#e5e7eb"; e.currentTarget.style.boxShadow = "none"; e.currentTarget.style.transform = "translateY(0)"; }}
+            >
+              {/* Left accent + icon */}
+              <div style={{
+                width: 72, flexShrink: 0,
+                background: r.color + "18",
+                borderRight: `1px solid ${r.color}33`,
+                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6,
+                padding: "16px 8px",
+              }}>
+                <span style={{ fontSize: 30 }}>{r.thumbnail}</span>
+                <div style={{ width: 6, height: 6, borderRadius: 99, background: r.color }} />
+              </div>
+
+              {/* Content */}
+              <div style={{ flex: 1, padding: "14px 16px" }}>
+                <div style={{ display: "flex", gap: 6, marginBottom: 7, flexWrap: "wrap", alignItems: "center" }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 20, background: levelColor[r.level] + "22", color: levelColor[r.level] }}>{r.level}</span>
+                  <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 20, background: dark ? "#2d2d4e" : "#f3f4f6", color: dark ? "#a1a1aa" : "#6b7280" }}>{r.topic}</span>
+                  <span style={{ fontSize: 11, color: dark ? "#4b5563" : "#d1d5db" }}>•</span>
+                  <span style={{ fontSize: 11, color: dark ? "#6b7280" : "#9ca3af" }}>📺 {r.subs}</span>
+                </div>
+                <p style={{ margin: "0 0 5px", fontSize: 14, fontWeight: 700, color: dark ? "#f1f5f9" : "#0f172a", lineHeight: 1.4 }}>{r.title}</p>
+                <p style={{ margin: "0 0 8px", fontSize: 12, color: dark ? "#6b7280" : "#9ca3af", lineHeight: 1.5 }}>{r.desc}</p>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: r.color }}>↗ Open {r.channel}</span>
+                </div>
+              </div>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Dashboard({ state, dark }) {
+  const allModules = Object.values(CURRICULUM).flatMap(l => l.modules);
+  const totalModules = allModules.length;
+  const doneModules = state.completedModules.length;
+  const progressPct = Math.round((doneModules / totalModules) * 100);
+
+  const statCard = (label, value, sub, color) => (
+    <div style={{ padding: "20px", borderRadius: 16, background: dark ? "#1a1a2e" : "#fff", border: `1px solid ${dark ? "#2d2d4e" : "#e5e7eb"}`, flex: 1, minWidth: 120 }}>
+      <p style={{ margin: "0 0 4px", fontSize: 26, fontWeight: 800, color }}>{value}</p>
+      <p style={{ margin: "0 0 2px", fontSize: 13, fontWeight: 600, color: dark ? "#e5e7eb" : "#374151" }}>{label}</p>
+      {sub && <p style={{ margin: 0, fontSize: 11, color: dark ? "#6b7280" : "#9ca3af" }}>{sub}</p>}
+    </div>
+  );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        {statCard("Total XP", state.xp, `Level ${Math.floor(state.xp / 500) + 1}`, "#8b5cf6")}
+        {statCard("Day Streak", `${state.streak} 🔥`, "Keep it up!", "#f97316")}
+        {statCard("Modules Done", `${doneModules}/${totalModules}`, `${progressPct}% complete`, "#4ade80")}
+        {statCard("Last Quiz", state.lastQuizScore !== null ? `${state.lastQuizScore}%` : "—", "Quiz score", "#60a5fa")}
+      </div>
+
+      <div style={{ background: dark ? "#1a1a2e" : "#fff", borderRadius: 16, padding: 20, border: `1px solid ${dark ? "#2d2d4e" : "#e5e7eb"}` }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: dark ? "#f1f5f9" : "#0f172a" }}>Overall Progress</h3>
+          <span style={{ fontSize: 14, fontWeight: 700, color: "#8b5cf6" }}>{progressPct}%</span>
+        </div>
+        <div style={{ height: 10, background: dark ? "#2d2d4e" : "#e5e7eb", borderRadius: 99, overflow: "hidden" }}>
+          <div style={{ width: `${progressPct}%`, height: "100%", background: "linear-gradient(90deg, #8b5cf6, #ec4899)", borderRadius: 99, transition: "width 0.8s ease" }} />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
+          <span style={{ fontSize: 11, color: "#4ade80" }}>🌱 Beginner</span>
+          <span style={{ fontSize: 11, color: "#60a5fa" }}>🚀 Intermediate</span>
+          <span style={{ fontSize: 11, color: "#f472b6" }}>⚡ Advanced</span>
+        </div>
+      </div>
+
+      <div style={{ background: dark ? "#1a1a2e" : "#fff", borderRadius: 16, padding: 20, border: `1px solid ${dark ? "#2d2d4e" : "#e5e7eb"}` }}>
+        <h3 style={{ margin: "0 0 14px", fontSize: 15, fontWeight: 700, color: dark ? "#f1f5f9" : "#0f172a" }}>Level Breakdown</h3>
+        {Object.entries(CURRICULUM).map(([key, level]) => {
+          const done = state.completedModules.filter(id => level.modules.find(m => m.id === id)).length;
+          const total = level.modules.length;
+          const pct = Math.round((done / total) * 100);
+          return (
+            <div key={key} style={{ marginBottom: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#e5e7eb" : "#374151" }}>{level.icon} {level.label}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: level.color }}>{done}/{total}</span>
+              </div>
+              <div style={{ height: 6, background: dark ? "#2d2d4e" : "#e5e7eb", borderRadius: 99, overflow: "hidden" }}>
+                <div style={{ width: `${pct}%`, height: "100%", background: level.color, borderRadius: 99, transition: "width 0.6s ease" }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── MAIN APP ────────────────────────────────────────────────────────────────
+
+export default function App() {
+  const [state, dispatch] = useReducer(reducer, initialState);
+  const [activeNav, setActiveNav] = useState("dashboard");
+  const [activeLearningLevel, setActiveLearningLevel] = useState("beginner");
+
+  const { darkMode: dark } = state;
+
+  const bg = dark ? "#0d0d1a" : "#f8fafc";
+  const surface = dark ? "#13131f" : "#ffffff";
+  const border = dark ? "#1e1e35" : "#e5e7eb";
+  const text = dark ? "#f1f5f9" : "#0f172a";
+  const muted = dark ? "#6b7280" : "#9ca3af";
+
+  const navItems = [
+    { key: "dashboard", icon: "📊", label: "Dashboard" },
+    { key: "learn", icon: "🎓", label: "Learn" },
+    { key: "quiz", icon: "🧩", label: "Quiz" },
+    { key: "phrasebook", icon: "💬", label: "Phrasebook" },
+    { key: "resources", icon: "📺", label: "Resources" },
+  ];
+
+  const tip = DAILY_TIPS[state.dailyTipIndex % DAILY_TIPS.length];
+
+  return (
+    <div style={{ minHeight: "100vh", background: bg, color: text, fontFamily: "'DM Sans', 'Segoe UI', system-ui, sans-serif", transition: "all 0.3s ease" }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+        * { box-sizing: border-box; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #8b5cf6; border-radius: 99px; }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+        @keyframes pop { 0%{transform:scale(1)} 30%{transform:scale(1.03)} 60%{transform:scale(0.98)} 100%{transform:scale(1)} }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes slideUp { from{transform:translateY(100%);opacity:0} to{transform:translateY(0);opacity:1} }
+        .fade-in { animation: fadeIn 0.35s ease forwards; }
+      `}</style>
+
+      {/* TOP BAR */}
+      <header style={{ position: "sticky", top: 0, zIndex: 100, background: surface, borderBottom: `1px solid ${border}`, padding: "0 16px", display: "flex", alignItems: "center", height: 60, gap: 16, backdropFilter: "blur(12px)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ fontSize: 26 }}>🇬🇧</span>
+          <div>
+            <p style={{ margin: 0, fontSize: 16, fontWeight: 800, background: "linear-gradient(135deg, #8b5cf6, #ec4899)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>EnglishUp</p>
+            <p style={{ margin: 0, fontSize: 10, color: muted, letterSpacing: 1 }}>LEARN · PRACTICE · FLUENT</p>
+          </div>
+        </div>
+        <div style={{ flex: 1, maxWidth: 200 }}>
+          <XPBar xp={state.xp} dark={dark} />
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginLeft: "auto" }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: "#f97316" }}>🔥 {state.streak}</span>
+          <button onClick={() => dispatch({ type: "TOGGLE_DARK" })} style={{ padding: "6px 12px", borderRadius: 10, border: `1px solid ${border}`, background: "transparent", cursor: "pointer", fontSize: 16, color: text }}>
+            {dark ? "☀️" : "🌙"}
+          </button>
+        </div>
+      </header>
+
+      {/* DAILY TIP BANNER */}
+      <div style={{ background: "linear-gradient(135deg, #8b5cf611, #ec489911)", borderBottom: `1px solid #8b5cf622`, padding: "10px 20px", display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ fontSize: 11, fontWeight: 700, color: "#8b5cf6", background: "#8b5cf622", padding: "3px 8px", borderRadius: 20, flexShrink: 0 }}>DAILY TIP</span>
+        <p style={{ margin: 0, fontSize: 13, color: dark ? "#c4b5fd" : "#6d28d9", lineHeight: 1.4 }}>{tip}</p>
+      </div>
+
+      {/* MAIN CONTENT */}
+      <main style={{ maxWidth: 900, margin: "0 auto", padding: "20px 16px 100px" }} className="fade-in">
+        {activeNav === "dashboard" && (
+          <>
+            <h2 style={{ margin: "0 0 20px", fontSize: 22, fontWeight: 800 }}>Your Progress 📊</h2>
+            <Dashboard state={state} dark={dark} />
+          </>
+        )}
+
+        {activeNav === "learn" && (
+          <>
+            <h2 style={{ margin: "0 0 16px", fontSize: 22, fontWeight: 800 }}>Learning Path 🎓</h2>
+            <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+              {Object.entries(CURRICULUM).map(([key, level]) => (
+                <button key={key} onClick={() => setActiveLearningLevel(key)} style={{
+                  padding: "8px 18px", borderRadius: 20, border: "none", cursor: "pointer", fontSize: 13, fontWeight: 700,
+                  background: activeLearningLevel === key ? `linear-gradient(135deg, ${level.color}, ${level.color}88)` : dark ? "#2d2d4e" : "#f3f4f6",
+                  color: activeLearningLevel === key ? "#000" : dark ? "#a1a1aa" : "#4b5563",
+                }}>{level.icon} {level.label}</button>
+              ))}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {CURRICULUM[activeLearningLevel].modules.map(mod => (
+                <ModuleCard key={mod.id} mod={mod} levelColor={CURRICULUM[activeLearningLevel].color}
+                  completed={state.completedModules.includes(mod.id)}
+                  onComplete={(id, xp) => dispatch({ type: "COMPLETE_MODULE", id, xp })}
+                  dark={dark} />
+              ))}
+            </div>
+          </>
+        )}
+
+        {activeNav === "quiz" && (
+          <>
+            <div style={{ marginBottom: 20 }}>
+              <h2 style={{ margin: "0 0 4px", fontSize: 22, fontWeight: 800 }}>Daily Practice 🧩</h2>
+              <p style={{ margin: 0, fontSize: 14, color: muted }}>Answer correctly to earn XP • +20 XP per correct answer</p>
+            </div>
+            <QuizSection dark={dark} dispatch={dispatch} />
+          </>
+        )}
+
+        {activeNav === "phrasebook" && (
+          <>
+            <div style={{ marginBottom: 20 }}>
+              <h2 style={{ margin: "0 0 4px", fontSize: 22, fontWeight: 800 }}>Phrasebook 💬</h2>
+              <p style={{ margin: 0, fontSize: 14, color: muted }}>Situational phrases — tap to copy instantly</p>
+            </div>
+            <PhrasebookSection dark={dark} />
+          </>
+        )}
+
+        {activeNav === "resources" && (
+          <>
+            <div style={{ marginBottom: 20 }}>
+              <h2 style={{ margin: "0 0 4px", fontSize: 22, fontWeight: 800 }}>Resource Hub 📺</h2>
+              <p style={{ margin: 0, fontSize: 14, color: muted }}>Curated YouTube videos — click to watch</p>
+            </div>
+            <ResourcesSection dark={dark} />
+          </>
+        )}
+      </main>
+
+      {/* BOTTOM NAV */}
+      <nav style={{
+        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 100,
+        background: surface, borderTop: `1px solid ${border}`,
+        display: "flex", justifyContent: "space-around", alignItems: "center",
+        height: 64, padding: "0 8px",
+        backdropFilter: "blur(12px)"
+      }}>
+        {navItems.map(item => (
+          <button key={item.key} onClick={() => setActiveNav(item.key)} style={{
+            display: "flex", flexDirection: "column", alignItems: "center", gap: 2,
+            padding: "8px 14px", borderRadius: 12, border: "none", cursor: "pointer",
+            background: activeNav === item.key ? "#8b5cf622" : "transparent",
+            transition: "all 0.2s", minWidth: 56,
+          }}>
+            <span style={{ fontSize: activeNav === item.key ? 22 : 20, transition: "font-size 0.2s" }}>{item.icon}</span>
+            <span style={{ fontSize: 10, fontWeight: activeNav === item.key ? 700 : 500, color: activeNav === item.key ? "#8b5cf6" : muted, transition: "color 0.2s" }}>{item.label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
